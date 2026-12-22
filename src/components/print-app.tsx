@@ -57,7 +57,7 @@ function uploadFile(file: File, onProgress: (p: number) => void) {
 function fileIcon(name: string) {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
   if (["jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "tif", "tiff", "bmp", "svg", "avif"].includes(ext)) return FileImageIcon;
-  if (["xls", "xlsx", "csv", "ods"].includes(ext)) return FileSpreadsheetIcon;
+  if (["xls", "xlsx", "csv", "ods", "numbers"].includes(ext)) return FileSpreadsheetIcon;
   if (["pdf", "doc", "docx", "odt", "rtf", "txt", "md"].includes(ext)) return FileTextIcon;
   return FileIcon;
 }
@@ -179,7 +179,7 @@ export function PrintApp() {
         <Card className="overflow-hidden">
           <CardHeader>
             <CardTitle>Files</CardTitle>
-            <CardDescription>PDF, Word, Excel, PowerPoint, images, text and more. You can also paste.</CardDescription>
+            <CardDescription>PDF, Word, Excel, Numbers, PowerPoint, images, text and more. You can also paste.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div

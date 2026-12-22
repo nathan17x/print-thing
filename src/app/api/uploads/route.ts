@@ -15,7 +15,12 @@ export async function POST(req: Request) {
     const form = await req.formData();
     const file = form.get("file");
     if (!(file instanceof File)) return errorResponse("No file provided");
-    if (file.size === 0) return errorResponse("File is empty");
+    if (file.size === 0) {
+      // Older iWork files are folder "packages", which browsers upload as empty files.
+      return errorResponse(/\.numbers$/i.test(file.name)
+        ? "This Numbers file is stored as a package. In Numbers, choose File → Advanced → Save as Single File, then upload it again."
+        : "File is empty");
+    }
     if (file.size > MAX_BYTES) return errorResponse(`File is larger than ${MAX_BYTES / 1024 / 1024} MB`);
 
     const id = randomUUID();

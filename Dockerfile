@@ -17,7 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       cups cups-client cups-bsd cups-filters cups-ipp-utils ghostscript poppler-utils qpdf \
       libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-draw-nogui \
       imagemagick libheif1 librsvg2-bin \
-      fonts-dejavu-core fonts-liberation2 fonts-noto-core \
+      fonts-dejavu-core fonts-liberation2 fonts-noto-core fonts-noto-cjk \
  && rm -rf /var/lib/apt/lists/*
 
 COPY docker/cupsd.conf /etc/cups/cupsd.conf

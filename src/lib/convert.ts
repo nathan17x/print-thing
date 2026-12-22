@@ -37,6 +37,8 @@ const EXT: Record<string, TypeInfo> = {
   xls: { mime: "application/vnd.ms-excel", kind: "office", label: "Excel" },
   xlsx: { mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", kind: "office", label: "Excel" },
   ods: { mime: "application/vnd.oasis.opendocument.spreadsheet", kind: "office", label: "OpenDocument sheet" },
+  // Imported by LibreOffice's libetonyek filter.
+  numbers: { mime: "application/vnd.apple.numbers", kind: "office", label: "Apple Numbers" },
   csv: { mime: "text/csv", kind: "office", label: "CSV" },
   ppt: { mime: "application/vnd.ms-powerpoint", kind: "office", label: "PowerPoint" },
   pptx: { mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", kind: "office", label: "PowerPoint" },
@@ -92,7 +94,11 @@ export async function toPrintable(file: string, kind: FileKind, mime: string): P
         `-env:UserInstallation=${profile}`, "--headless", "--norestore", "--convert-to", "pdf", "--outdir", outDir, file,
       ], { timeout: 180_000 });
       const out = (await fs.readdir(outDir)).find((f) => f.endsWith(".pdf"));
-      if (!out) throw new Error("LibreOffice produced no PDF");
+      if (!out) {
+        throw new Error(mime === "application/vnd.apple.numbers"
+          ? "LibreOffice couldn't read this Numbers file. In Numbers, use File → Export To → PDF or Excel and upload that instead."
+          : "LibreOffice couldn't convert this file to PDF");
+      }
       return { path: path.join(outDir, out), mime: "application/pdf", via: "LibreOffice" };
     }
     case "image-convert": {

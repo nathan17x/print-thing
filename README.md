@@ -32,7 +32,7 @@ browser ──upload──▶ Next.js ──convert (if needed)──▶ CUPS (i
 ```
 
 - **CUPS** runs inside the container. Each printer gets a driverless `-m everywhere` queue. CUPS handles format conversion, spooling, and retrying while a printer is offline.
-- **File conversion:** Word, Excel, PowerPoint, ODF, RTF, CSV and HTML go through LibreOffice. WebP, HEIC, AVIF and BMP go through ImageMagick, and SVG through librsvg. PDF, PostScript, JPEG, PNG, GIF, TIFF and text go straight to CUPS.
+- **File conversion:** Word, Excel, Apple Numbers, PowerPoint, ODF, RTF, CSV and HTML go through LibreOffice. WebP, HEIC, AVIF and BMP go through ImageMagick, and SVG through librsvg. PDF, PostScript, JPEG, PNG, GIF, TIFF and text go straight to CUPS.
 - **Status** comes from two places:
   1. CUPS job attributes: state, reasons, printer messages, pages processed, timings.
   2. The printer itself: `Get-Printer-Attributes` and `Get-Jobs`.
