@@ -1,9 +1,26 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
+
+/** Runs a converter, turning a crash into a short, readable error instead of the full command line. */
+async function convertWith(tool: string, cmd: string, args: string[], timeout: number) {
+  try {
+    await run(cmd, args, { timeout });
+  } catch (e) {
+    const err = e as Error & { stderr?: string; killed?: boolean; code?: string };
+    if (err.killed) throw new Error(`${tool} took longer than ${timeout / 1000}s and was stopped`);
+    if (err.code === "ENOENT") throw new Error(`${tool} is not installed (are you running outside the Docker container?)`);
+    // Drop LibreOffice's harmless Java warning and keep the last line that says what went wrong.
+    const detail = (err.stderr ?? "").split("\n").map((l) => l.trim())
+      .filter((l) => l && !/javaldx|java may not function/i.test(l)).pop();
+    throw new Error(`${tool} failed to convert this file${detail ? ` (${detail.slice(0, 200)})` : ""}`);
+  }
+}
 
 export type FileKind = "native" | "office" | "image-convert" | "svg" | "unsupported";
 
@@ -82,17 +99,25 @@ export async function pdfPages(file: string): Promise<number | null> {
 
 /** Converts a file to something CUPS can print natively. Returns the new path and mime type. */
 export async function toPrintable(file: string, kind: FileKind, mime: string): Promise<{ path: string; mime: string; via?: string }> {
-  const outDir = path.join(path.dirname(file), `conv-${path.basename(file)}`);
+  // Never derive paths from the uploaded file name: spaces and other characters in it
+  // broke LibreOffice's profile URL. Each conversion also gets its own directory.
+  const outDir = path.join(path.dirname(file), `conv-${randomUUID().slice(0, 8)}`);
   await fs.mkdir(outDir, { recursive: true });
   switch (kind) {
     case "native":
       return { path: file, mime };
     case "office": {
       // A private profile dir avoids lock contention between concurrent conversions.
-      const profile = `file://${outDir}/lo-profile`;
-      await run("soffice", [
-        `-env:UserInstallation=${profile}`, "--headless", "--norestore", "--convert-to", "pdf", "--outdir", outDir, file,
-      ], { timeout: 180_000 });
+      // It must be a properly encoded file:// URL, or LibreOffice aborts at startup.
+      const profileDir = path.join(outDir, "lo-profile");
+      try {
+        await convertWith("LibreOffice", "soffice", [
+          `-env:UserInstallation=${pathToFileURL(profileDir).href}`,
+          "--headless", "--norestore", "--convert-to", "pdf", "--outdir", outDir, file,
+        ], 180_000);
+      } finally {
+        await fs.rm(profileDir, { recursive: true, force: true }).catch(() => {});
+      }
       const out = (await fs.readdir(outDir)).find((f) => f.endsWith(".pdf"));
       if (!out) {
         throw new Error(mime === "application/vnd.apple.numbers"
@@ -103,12 +128,12 @@ export async function toPrintable(file: string, kind: FileKind, mime: string): P
     }
     case "image-convert": {
       const out = path.join(outDir, "image.png");
-      await run("convert", [`${file}[0]`, "-auto-orient", out], { timeout: 120_000 });
+      await convertWith("ImageMagick", "convert", [`${file}[0]`, "-auto-orient", out], 120_000);
       return { path: out, mime: "image/png", via: "ImageMagick" };
     }
     case "svg": {
       const out = path.join(outDir, "image.pdf");
-      await run("rsvg-convert", ["-f", "pdf", "-o", out, file], { timeout: 60_000 });
+      await convertWith("librsvg", "rsvg-convert", ["-f", "pdf", "-o", out, file], 60_000);
       return { path: out, mime: "application/pdf", via: "librsvg" };
     }
     default:
